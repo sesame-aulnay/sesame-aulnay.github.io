@@ -1,0 +1,5 @@
+{
+  "_aide": "Ajoutez ici chaque rendez-vous VALIDÉ : date AAAA-MM-JJ et heure de début. Au 2e rendez-vous validé sur le même créneau, il n'est plus proposé. 'fermetures' bloque des journées entières (congés, jours fériés).",
+  "valides": [],
+  "fermetures": ["2026-12-25", "2027-01-01", "2027-03-29", "2027-05-01", "2027-05-06", "2027-05-08", "2027-05-17", "2027-07-14", "2027-08-15", "2027-11-01", "2027-11-11", "2027-12-25"]
+}
