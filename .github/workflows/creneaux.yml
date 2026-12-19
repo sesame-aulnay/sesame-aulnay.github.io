@@ -1,0 +1,71 @@
+name: Confirmer ou bloquer un créneau
+
+# Les liens « Confirmer » / « Bloquer » du mail de demande ouvrent un ticket GitHub pré-rempli
+# (titre seulement, aucune donnée client : le dépôt est public).
+# Titre attendu : « Confirmer 2026-12-24 15h », « Bloquer 2026-12-24 15h » ou « Libérer 2026-12-24 15h ».
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+
+concurrency:
+  group: creneaux
+  cancel-in-progress: false
+
+jobs:
+  creneau:
+    if: github.event.issue.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mettre à jour reservations.json
+        id: maj
+        env:
+          TITRE: ${{ github.event.issue.title }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          t = os.environ["TITRE"].strip()
+          m = re.match(r"(?i)^(confirmer|bloquer|lib[ée]rer)\s+(\d{4}-\d{2}-\d{2})\s+(\d{1,2})\s*h", t)
+          out = open(os.environ["GITHUB_OUTPUT"], "a")
+          if not m:
+              out.write("msg=Titre non reconnu. Exemple : Confirmer 2026-12-24 15h\nok=0\n"); raise SystemExit
+          verbe, date, h = m.group(1).lower(), m.group(2), int(m.group(3))
+          d = json.load(open("reservations.json"))
+          v = d.setdefault("valides", [])
+          same = lambda x: x.get("date") == date and int(x.get("heure", -1)) == h
+          if verbe.startswith("lib"):
+              d["valides"] = [x for x in v if not same(x)]
+              msg = f"Créneau du {date} à {h}h libéré : il est de nouveau proposé sur le site."
+          else:
+              v.append({"date": date, "heure": h, "places": 2 if verbe == "bloquer" else 1})
+              pris = sum(int(x.get("places", 1)) for x in v if same(x))
+              msg = (f"Rendez-vous du {date} à {h}h enregistré. " +
+                     ("Le créneau n'est plus proposé sur le site." if pris >= 2 else "Il reste 1 place sur ce créneau pour l'autre commercial."))
+          json.dump(d, open("reservations.json", "w"), ensure_ascii=False, indent=1)
+          out.write(f"msg={msg}\nok=1\n")
+          PY
+      - name: Publier
+        if: steps.maj.outputs.ok == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITRE: ${{ github.event.issue.title }}
+        run: |
+          git config user.name "creneaux"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reservations.json
+          git commit -m "$TITRE" || exit 0
+          git pull --rebase -q || true
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+      - name: Répondre et fermer le ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ steps.maj.outputs.msg }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "$MSG"
+          gh issue close ${{ github.event.issue.number }} --repo ${{ github.repository }}

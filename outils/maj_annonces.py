@@ -1,9 +1,11 @@
-"""Met à jour annonces.json avec toutes les annonces d'Alex Buhot (réf. TMAB) publiées sur maisonssesame.fr.
+"""Met à jour annonces.json avec les annonces d'Alex Buhot et d'Andy Durdon publiées sur maisonssesame.fr.
 Usage : python3 outils/maj_annonces.py   (depuis la racine du site)"""
 import concurrent.futures as cf, html, json, re, sys, urllib.request, datetime
 
 BASE = "https://www.maisonssesame.fr"
-PREFIX = "TMAB"
+PREFIX = "TM(?:AB|AD)"
+# une même référence peut être partagée : on ne garde que les annonces qui citent l'un de ces noms
+NOMS = ("BUHOT", "DURDON")
 LIST = BASE + "/annonces-global/vente/tous/tout-departement/toute-commune/page/{}"
 DEP = {"28": "Eure-et-Loir", "60": "Oise", "75": "Paris", "77": "Seine-et-Marne", "78": "Yvelines", "91": "Essonne",
        "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise", "02": "Aisne", "27": "Eure", "45": "Loiret", "89": "Yonne", "10": "Aube", "51": "Marne"}
@@ -55,6 +57,8 @@ def parse(path):
     txt = html.unescape(re.sub(r"<[^>]+>", "\n", re.sub(r"<script.*?</script>|<style.*?</style>", "", t, flags=re.S)))
     L = [l.strip() for l in txt.split("\n") if l.strip()]
     body = " ".join(L)
+    if not any(n in body.upper() for n in NOMS):
+        return None
     m = next((re.match(r"Terrain \+ Maison (.+?) \((\d{4,5})\)$", l) for l in L if re.match(r"Terrain \+ Maison .+ \(\d{4,5}\)$", l)), None)
     if not m:
         print("non lu :", path, file=sys.stderr); return None
