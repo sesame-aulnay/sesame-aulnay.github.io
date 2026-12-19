@@ -8,13 +8,26 @@ LIST = BASE + "/annonces-global/vente/tous/tout-departement/toute-commune/page/{
 DEP = {"28": "Eure-et-Loir", "60": "Oise", "75": "Paris", "77": "Seine-et-Marne", "78": "Yvelines", "91": "Essonne",
        "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise", "02": "Aisne", "27": "Eure", "45": "Loiret", "89": "Yonne", "10": "Aube", "51": "Marne"}
 
-def get(url):
-    for _ in range(3):
+class Panne(Exception):
+    pass
+
+def get(url, need=True):
+    """Télécharge une page ; réessaie en cas d'erreur et lève Panne si le site ne répond pas correctement."""
+    import time
+    err = ""
+    for k in range(6):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
-                return r.read().decode("utf-8", "ignore")
-        except Exception:
-            pass
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept-Language": "fr-FR,fr;q=0.9"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                t = r.read().decode("utf-8", "ignore")
+            if len(t) > 50000:
+                return t
+            err = f"page trop courte ({len(t)} octets)"
+        except Exception as e:
+            err = str(e)
+        time.sleep(2 + 3 * k)
+    if need:
+        raise Panne(f"{url} : {err}")
     return ""
 
 def list_page(p):
@@ -22,13 +35,14 @@ def list_page(p):
     return p, set(re.findall(r'(/annonces-global/vente/[^"]*ref=' + PREFIX + r'[0-9A-F]+)', t.replace(BASE, ""))), "ref=TM" in t
 
 def links():
-    found, p, step = set(), 1, 20
-    with cf.ThreadPoolExecutor(10) as ex:
+    found, p, step = set(), 1, 8
+    with cf.ThreadPoolExecutor(4) as ex:
         while True:
-            res = list(ex.map(list_page, range(p, p + step)))
+            res = sorted(ex.map(list_page, range(p, p + step)))
             for _, s, _ in res: found |= s
-            if not all(ok for _, _, ok in res): break
+            if sum(1 for _, _, ok in res if not ok) >= 2: break
             p += step
+    print("pages lues :", p + step - 1, file=sys.stderr)
     return sorted(found)
 
 def city(s):
@@ -37,7 +51,7 @@ def city(s):
     return "".join(w if (w in small and i) or w in " -'" else w[:1].upper() + w[1:] for i, w in enumerate(words))
 
 def parse(path):
-    t = get(BASE + path)
+    t = get(BASE + path, need=False)
     txt = html.unescape(re.sub(r"<[^>]+>", "\n", re.sub(r"<script.*?</script>|<style.*?</style>", "", t, flags=re.S)))
     L = [l.strip() for l in txt.split("\n") if l.strip()]
     body = " ".join(L)
@@ -60,9 +74,12 @@ def parse(path):
             "image": BASE + img[0] if img else "", "lien": BASE + path}
 
 if __name__ == "__main__":
-    ls = links()
+    try:
+        ls = links()
+    except Panne as e:
+        sys.exit(f"Site maisonssesame.fr indisponible, annonces non modifiées. {e}")
     print(len(ls), "annonces trouvées", file=sys.stderr)
-    with cf.ThreadPoolExecutor(10) as ex:
+    with cf.ThreadPoolExecutor(4) as ex:
         ads = [a for a in ex.map(parse, ls) if a]
     ads.sort(key=lambda a: (a["dep"], a["titre"], a["prix"] or 0))
     out = {"exemple": False, "maj": datetime.date.today().isoformat(), "annonces": ads}
