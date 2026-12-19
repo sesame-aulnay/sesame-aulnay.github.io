@@ -151,16 +151,16 @@ form.addEventListener("submit", async e => {
   const data = {
     _subject: `Demande de RDV · ${v("prenom")} ${v("nom")} · ${when}`,
     _template: "table", _captcha: "false", _replyto: v("mail"), ...(S.cc ? {_cc: S.cc} : {}),
-    "Rendez-vous": mode, "Date": longDay(day), "Heure": `${time}h00 – ${time + 1}h00`, "Date (code)": `${iso(day)} ${time}`,
-    "Prénom": v("prenom"), "Nom": v("nom"), "Téléphone": v("tel"), "E-mail": v("mail"), "Secteur recherché": v("secteur"),
+    "Rendez-vous": mode, "Date": longDay(day), "Heure": `${time}h00 – ${time + 1}h00`, "Créneau": `${iso(day)} ${time}`,
+    "Prénom": v("prenom"), "Nom": v("nom"), "Téléphone": v("tel"), "E-mail": v("mail"), "Secteur": v("secteur"),
     "Annonce": ad ? `${ad.titre} (${ad.cp}) · ${eur(ad.prix)} · réf. ${ad.id} · ${ad.lien}` : "Aucune en particulier",
     "Message": v("note") || "—"
   };
   if (S.repo) {
     // Le dépôt est public : le lien ne contient que le créneau, jamais les coordonnées du client.
     const gh = verbe => `https://github.com/${S.repo}/issues/new?title=${encodeURIComponent(`${verbe} ${iso(day)} ${time}h`)}&body=${encodeURIComponent("Cliquez sur « Create » pour valider.")}`;
-    data["✅ Rdv confirmé (occupe 1 place sur 2)"] = gh("Confirmer");
-    data["⛔ Bloquer tout ce créneau"] = gh("Bloquer");
+    data["✅Confirmer"] = gh("Confirmer");
+    data["⛔Bloquer"] = gh("Bloquer");
   }
   const btn = $("send"); btn.disabled = true; btn.textContent = "Envoi en cours…";
   try {
