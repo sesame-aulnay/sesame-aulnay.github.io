@@ -1,12 +1,6 @@
 {
  "_aide": "Rendez-vous confirmés : date AAAA-MM-JJ, heure de début, places (1 = un commercial occupé, 2 = créneau bloqué). 2 places par créneau. Rempli automatiquement par les liens « Confirmer » / « Bloquer » du mail. 'fermetures' bloque des journées entières.",
- "valides": [
-  {
-   "date": "2027-01-30",
-   "heure": 10,
-   "places": 1
-  }
- ],
+ "valides": [],
  "fermetures": [
   "2026-12-25",
   "2027-01-01",
