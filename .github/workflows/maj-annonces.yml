@@ -1,0 +1,50 @@
+name: Mise à jour des annonces
+
+on:
+  schedule:
+    - cron: "0 * * * *"   # toutes les heures
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: maj-annonces
+  cancel-in-progress: false
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lire les annonces sur maisonssesame.fr
+        run: python3 outils/maj_annonces.py
+      - name: Publier si quelque chose a changé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          new = json.load(open("annonces.json"))
+          old = json.loads(subprocess.run(["git", "show", "HEAD:annonces.json"], capture_output=True, text=True).stdout or "{}")
+          same = new.get("annonces") == old.get("annonces")
+          # garde-fou : ne pas vider le site si maisonssesame.fr était en panne
+          tiny = len(new.get("annonces", [])) < 0.5 * len(old.get("annonces", []) or [0])
+          if same or tiny:
+              subprocess.run(["git", "checkout", "annonces.json"])
+          open("changed", "w").write("0" if same or tiny else "1")
+          print("annonces :", len(new.get("annonces", [])), "| identiques" if same else "", "| trop peu, ignoré" if tiny else "")
+          PY
+          if [ "$(cat changed)" = "1" ]; then
+            git config user.name "maj-annonces"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add annonces.json
+            git commit -m "Mise à jour des annonces"
+            git push
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+          fi
