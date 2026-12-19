@@ -159,11 +159,11 @@ form.addEventListener("submit", async e => {
   const btn = $("send"); btn.disabled = true; btn.textContent = "Envoi en cours…";
   try {
     // Le service d'envoi met parfois plusieurs minutes à répondre alors que le mail part bien :
-    // on attend au plus 8 s une erreur franche, puis on confirme en laissant la requête se terminer.
+    // on attend au plus 2 s une erreur franche, puis on confirme en laissant la requête se terminer.
     const req = fetch(S.endpoint, {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify(data)})
       .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok || String(j.success) === "false") throw new Error(j.message || r.status); return true; });
     req.catch(() => {});
-    await Promise.race([req, new Promise(ok => setTimeout(() => ok("attente"), 8000))]);
+    await Promise.race([req, new Promise(ok => setTimeout(() => ok("attente"), 2000))]);
     $("doneTxt").textContent = `Merci ${v("prenom")} ! Votre demande pour le ${when} (${$("mVi").checked ? "en visio" : "à l’agence"}) nous est bien parvenue. D’autres rendez-vous sont peut-être déjà prévus sur ce créneau : nous vous recontactons rapidement pour vous le confirmer.`;
     $("done").hidden = false; $("doneOk").focus();
     form.reset(); chooseAd(""); day = null; time = null; renderWeek(); renderSlots(); recap();
