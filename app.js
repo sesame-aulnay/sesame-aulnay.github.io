@@ -166,7 +166,9 @@ form.addEventListener("submit", async e => {
   try {
     // Le service d'envoi met parfois plusieurs minutes à répondre alors que le mail part bien :
     // on attend au plus 2 s une erreur franche, puis on confirme en laissant la requête se terminer.
-    const req = fetch(S.endpoint, {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify(data)})
+    // Envoi « simple » (FormData, sans en-tête personnalisé) : pas de requête préalable CORS, compatible avec tous les navigateurs mobiles.
+    const fd = new FormData(); Object.entries(data).forEach(([k, val]) => fd.append(k, val));
+    const req = fetch(S.endpoint, {method: "POST", headers: {Accept: "application/json"}, body: fd})
       .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok || String(j.success) === "false") throw new Error(j.message || r.status); return true; });
     req.catch(() => {});
     await Promise.race([req, new Promise(ok => setTimeout(() => ok("attente"), 2000))]);
